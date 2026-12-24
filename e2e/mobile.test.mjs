@@ -77,6 +77,26 @@ test("no page is wider than a 320px screen, even with very long text", async () 
   assert.deepEqual(errors, []);
 });
 
+test("tree profiles open as a bottom sheet on phones", async () => {
+  for (const page of pages) {
+    for (const view of ["chart", "family", "fan", "outline"]) {
+      await page.goto(`${srv.url}/#/tree/I1?view=${view}&g=3`);
+      const node = page.locator('.tree-stage [data-id="I1"]').first();
+      await (view === "fan" ? node.locator("circle") : node).tap();
+      const panel = page.getByRole("dialog");
+      await panel.getByRole("heading", { name: "Sam Hartley" }).waitFor();
+      const sheet = await panel.boundingBox();
+      const stage = await page.locator(".tree-stage").boundingBox();
+      assert.ok(Math.abs(sheet.x - stage.x) < 1 && Math.abs(sheet.width - stage.width) < 1, `${view} sheet fills the width`);
+      assert.ok(sheet.y > stage.y && Math.abs(sheet.y + sheet.height - stage.y - stage.height) < 1, `${view} sheet sits at the bottom`);
+      assert.ok(sheet.y + sheet.height <= 569, `${view} sheet fits on screen`);
+      await panel.getByRole("button", { name: "Close profile" }).tap();
+      await panel.waitFor({ state: "hidden" });
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test("open forms, tab bars, search results and long names stay inside their boxes", async () => {
   // boxes whose content spills out, or anything past the screen edge, outside deliberate side-scrollers
   const spills = () => {

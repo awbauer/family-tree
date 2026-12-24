@@ -111,6 +111,113 @@ test("tree views: family, fan, outline, and the choice is remembered", async () 
   await page.waitForFunction(() => location.hash.includes("view=chart"), null, { timeout: 5000 });
   assert.deepEqual(errors, []);
 });
+test("tree profiles open, switch and re-centre in each view", async () => {
+  const panel = page.getByRole("dialog");
+  for (const view of ["chart", "family", "fan", "outline"]) {
+    await visit(`#/tree/I1?view=${view}&g=3`, ["Sam Hartley"]);
+    const node = (id) => page.locator(`.tree-stage [data-id="${id}"]`).first();
+    const root = node("I1");
+    const parent = node("I2");
+    const drawing = page.locator("#tg");
+    if (view !== "outline") await page.getByRole("button", { name: "Zoom in" }).click();
+    const transform = view === "outline" ? null : await drawing.getAttribute("transform");
+    // The fan's SVG group bounds can include parts of neighbouring slices. Click the root circle.
+    await (view === "fan" ? root.locator("circle") : root).click();
+    await panel.getByRole("heading", { name: "Sam Hartley" }).waitFor();
+    assert.equal(await root.getAttribute("aria-pressed"), "true");
+    if (view === "fan") {
+      await parent.focus();
+      await page.keyboard.press("Space");
+    } else await parent.click();
+    await panel.getByRole("heading", { name: "Daniel James Hartley" }).waitFor();
+    assert.equal(await parent.getAttribute("aria-pressed"), "true");
+    assert.equal(await root.getAttribute("aria-pressed"), "false");
+    assert.match(new URL(page.url()).hash, /\/tree\/I1\?[^#]*person=I2$/);
+    if (transform) assert.equal(await drawing.getAttribute("transform"), transform);
+
+    await page.goBack();
+    await panel.getByRole("heading", { name: "Sam Hartley" }).waitFor();
+    await page.goForward();
+    await panel.getByRole("heading", { name: "Daniel James Hartley" }).waitFor();
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    assert.equal(await parent.evaluate((node) => document.activeElement === node), true);
+    if (transform) assert.equal(await drawing.getAttribute("transform"), transform);
+
+    await parent.press("Enter");
+    await panel.getByRole("heading", { name: "Daniel James Hartley" }).waitFor();
+    await panel.getByRole("button", { name: "Eva Novák", exact: true }).click();
+    await panel.getByRole("heading", { name: "Eva Novák" }).waitFor();
+    await panel.getByRole("link", { name: "Eva comes to England" }).waitFor();
+    assert.equal(await panel.getByRole("link", { name: "Full profile" }).getAttribute("href"), "#/person/I5");
+    await panel.getByRole("button", { name: "Centre the tree here" }).click();
+    await page.waitForURL(`**/#/tree/I5?view=${view}&g=3`);
+    await panel.waitFor({ state: "hidden" });
+  }
+  await visit("#/tree/I1?view=chart&g=3&person=I5", ["Eva Novák"]);
+  await page.reload();
+  await panel.getByRole("heading", { name: "Eva Novák" }).waitFor();
+  await panel.getByRole("button", { name: "Close profile" }).click();
+  await panel.waitFor({ state: "hidden" });
+  assert.doesNotMatch(new URL(page.url()).hash, /person=/);
+  assert.deepEqual(errors, []);
+});
+
+test("dragging and pinching a person in the tree does not open a profile", async () => {
+  await visit("#/tree/I1?view=chart&g=3", ["Sam Hartley"]);
+  const node = page.locator('#tg [data-id="I1"]');
+  const drawing = page.locator("#tg");
+  const box = await node.boundingBox();
+  const initial = await drawing.getAttribute("transform");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 35, box.y + box.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  const panned = await drawing.getAttribute("transform");
+  assert.notEqual(panned, initial);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await node.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const canvas = el.closest(".tree-canvas");
+    const pointer = (target, type, id, dx) => target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: id, pointerType: "touch", clientX: x + width / 2 + dx, clientY: y + height / 2,
+    }));
+    pointer(el, "pointerdown", 1, -10);
+    pointer(el, "pointerdown", 2, 10);
+    pointer(canvas, "pointermove", 2, 35);
+    pointer(canvas, "pointerup", 2, 35);
+    pointer(canvas, "pointerup", 1, -10);
+  });
+  assert.notEqual(await drawing.getAttribute("transform"), panned);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await node.click();
+  await page.getByRole("dialog").waitFor();
+});
+
+test("tree profiles respect names-only and hidden viewer settings", async () => {
+  const preview = await browser.newPage();
+  try {
+    for (const living of ["names-only", "hidden"]) {
+      const result = await page.request.put(`${srv.url}/api/admin/views/${living}`, { data: { name: living, filter: { living } } });
+      assert.ok(result.ok());
+      await preview.goto(`${srv.url}/#/tree/I5?view=outline&person=I2`);
+      await preview.evaluate((v) => sessionStorage.setItem("previewView", v), living);
+      await preview.reload();
+      await preview.locator(".tree-outline").waitFor();
+      const panel = preview.getByRole("dialog");
+      if (living === "hidden") {
+        assert.equal(await panel.count(), 0);
+        assert.equal(await preview.locator('.tree-stage [data-id="I2"]').count(), 0);
+      } else {
+        await panel.getByRole("heading", { name: "Daniel James Hartley" }).waitFor();
+        assert.equal(await panel.getByRole("heading").count(), 1);
+        assert.equal(await panel.locator(".portrait").count(), 0);
+        assert.doesNotMatch(await panel.innerText(), /1960|Leeds|Facts/);
+      }
+    }
+  } finally { await preview.close(); }
+});
+
 test("branch", async () => { await visit("#/branch/novak", ["Direct ancestors"]); });
 test("stories and a story", async () => {
   await visit("#/stories", ["Stories", "Eva comes to England"]);
