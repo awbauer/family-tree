@@ -1,5 +1,6 @@
 // The "family graph" layout: generations as rows (parents above, children below), with the focus person's siblings
 // and spouses on their row. Used by the graph on each person page and by the Family view of the tree page.
+import { siblingsOf } from "./relatives.ts";
 import type { Tree } from "./types";
 
 export const FW = 168, FH = 52, FGX = 14, FGY = 48, FPAD = 10;
@@ -12,7 +13,7 @@ export function rels(D: Tree) {
   const couples = (x: string) => (P[x].fams || []).map((f) => F[f]).filter(Boolean);
   const spouses = (x: string) => uniq(couples(x).map((f) => (f.husband === x ? f.wife : f.husband)));
   const children = (x: string) => uniq(couples(x).flatMap((f) => f.children || []).sort((a, b) => birth(a) - birth(b)));
-  const siblings = (x: string) => uniq((P[x].famc || []).flatMap((f) => (F[f] ? F[f].children || [] : []))).filter((y) => y !== x).sort((a, b) => birth(a) - birth(b));
+  const siblings = (x: string) => siblingsOf(D, x).map((s) => s.id); // half-siblings too
   return { parents, spouses, children, siblings };
 }
 export type Rels = ReturnType<typeof rels>;

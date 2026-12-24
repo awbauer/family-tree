@@ -1,5 +1,6 @@
 // Turn scoped tool results into site links and concise previews without looking up unshared records.
 import { documentType } from "./documents.ts";
+import { unlinkStory } from "./story-links.ts";
 import { S } from "../strings/index.ts";
 
 const L = S.api.mcp.cards;
@@ -60,7 +61,7 @@ export async function recordResult(x, tool, args, output) {
   const profile = (p) => person(p) && card(url(personPath(p)), p.name, line(years(p), p.relation_to_home_person),
     p.profile || rows(p.notes).join("\n") || line(p.birth?.place, p.death?.place));
   const source = (s) => card(url(`/source/${enc(s.id)}`), s.title || s.id, line(s.author, s.publication, s.type), s.note || s.text);
-  const story = (s) => card(url(`/story/${enc(s.slug)}`), s.title, s.era, s.body);
+  const story = (s) => card(url(`/story/${enc(s.slug)}`), s.title, s.era, unlinkStory(s.body));
   const todo = (t) => card(url("/research/todo", { section: `td-${t.id}` }), t.task, line(t.status, t.priority), t.where || t.outcome);
   const proposal = (p) => card(url("/research/queue", { section: `proposal-${p.id}`, status: p.status === "open" ? "open" : "all" }), L.suggestion(p.id), p.status, p.rationale);
   const run = (r) => card(url("/research/agents", { section: r.id }, r.tree || x.treeId), L.run(r.id), line(r.kind, r.status), r.summary);
@@ -176,7 +177,7 @@ export async function recordResult(x, tool, args, output) {
       set("stories", story);
       break;
     case "list_hidden_stories":
-      set("stories", (s) => card(url("/admin/stories"), s.title, s.era, s.body));
+      set("stories", (s) => card(url("/admin/stories"), s.title, s.era, unlinkStory(s.body)));
       break;
     case "get_story":
       main = story(data);

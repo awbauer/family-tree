@@ -46,10 +46,16 @@ export const person = {
       parentSet: (n: number, of: number) => `Parent set ${n} of ${of} — only one can be right`,
       parentsNone: "Not yet identified.",
       spouse: "Spouse",
-      family: "Family",
+      spouses: "Spouses",
       married: (date: string) => `m. ${date}`,
       children: "Children",
+      /** Beside each child of someone with more than one family: who the other parent is. */
+      childWith: (name: string) => `with ${name}`,
+      childNoParent: { father: "father not recorded", mother: "mother not recorded", parent: "other parent not recorded" },
+      /** This view leaves someone out of the family, so the parent may be recorded but not shown. */
+      childParentHidden: { father: "father not shown here", mother: "mother not shown here", parent: "other parent not shown here" },
       siblings: "Siblings",
+      half: "half",
       ancestors: "Ancestors",
       descendants: "Descendants",
     },

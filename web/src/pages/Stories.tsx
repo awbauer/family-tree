@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useData } from "../data";
 import { branchColor, isUnknown, useTitle } from "../lib";
-import { storyExcerpt } from "../StoryText";
+import { storyExcerpt } from "../storyLinks";
 import type { Story } from "../types";
 import { S } from "../../../strings/index.ts";
 
