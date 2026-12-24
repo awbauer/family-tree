@@ -16,7 +16,7 @@ export interface Person {
   living?: boolean; private?: boolean; branch?: string; relation?: string | null; status?: string; statusNote?: string;
   direct?: boolean; generation?: number | null; relationVia?: string | null; citations?: any[]; notes?: string[]; media?: any[];
 }
-export interface Family { id: string; husband?: string | null; wife?: string | null; children: string[]; events?: Event[] }
+export interface Family { id: string; husband?: string | null; wife?: string | null; children: string[]; events?: Event[]; /** this view leaves out or reduces someone in the family */ partial?: boolean }
 export interface Story { slug: string; title: string; era?: string; branch?: string; people?: string[]; body?: string; sources?: { title?: string; url?: string; note?: string }[] }
 export interface Branch { key: string; label: string; color?: string; colorDark?: string; tagline?: string; root?: string; inLaw?: boolean; intro?: string }
 export interface Research {

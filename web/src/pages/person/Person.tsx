@@ -1,10 +1,11 @@
 // A person's page: who they were, their family, life events with sources, stories, research, photos and, when the
 // API is live, the tools to verify, fix, discuss and edit.
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useData } from "../../data";
 import { PersonLink, isUnknown, useTitle, years } from "../../lib";
-import { byBirth, homeFirst, initials, mediaUrl, mentionsFor, parentsOf, siblingsOf, spousesOf, storiesFor, STATUS_LABEL } from "../../tree";
+import { homeFirst, initials, mediaUrl, mentionsFor, parentsOf, spousesOf, storiesFor, STATUS_LABEL } from "../../tree";
+import { childrenOf, siblingsOf, type OtherParent } from "../../relatives";
 import { BranchChip, Finding, Issue, StatusBadge, useBranchStyle } from "../../ui";
 import { StoryCard } from "../Stories";
 import { NotFound } from "../NotFound";
@@ -68,7 +69,10 @@ function MiniPedigree() {
 function Facts() {
   const { D } = useData();
   const { id, p } = usePerson();
-  const parents = parentsOf(D, id), spouses = spousesOf(D, id), sibs = siblingsOf(D, id);
+  const parents = parentsOf(D, id), families = spousesOf(D, id), children = childrenOf(D, id), sibs = siblingsOf(D, id);
+  const spouses = families.filter((f) => f.spouse && D.people[f.spouse]);
+  const otherParent = (o: OtherParent) => o.id && !isUnknown(D.people[o.id]) ? T.facts.childWith(D.people[o.id].name)
+    : (o.partial && !o.id ? T.facts.childParentHidden : T.facts.childNoParent)[o.missing];
   return (
     <div className="card facts side side-facts">
       <h4>{T.facts.title}</h4>
@@ -82,14 +86,12 @@ function Facts() {
       {parents.length ? parents.map(({ father, mother }, i) => (
         <ul className="rel-list" key={i}>{parents.length > 1 && <li className="small sev-err">{T.facts.parentSet(i + 1, parents.length)}</li>}<RelLine pid={father} /><RelLine pid={mother} /></ul>
       )) : <p className="muted small">{T.facts.parentsNone}</p>}
-      {spouses.map(({ fam, spouse, children }, i) => {
+      {spouses.length > 0 && <><h4>{spouses.length > 1 ? T.facts.spouses : T.facts.spouse}</h4><ul className="rel-list">{spouses.map(({ fam, spouse }) => {
         const m = (fam.events || []).find((e) => e.type === "Marriage");
-        return <Fragment key={i}>
-          <h4>{spouse ? T.facts.spouse : T.facts.family}</h4><ul className="rel-list"><RelLine pid={spouse} extra={m && m.dateDisplay ? T.facts.married(m.dateDisplay) : ""} /></ul>
-          {children.length > 0 && <><h4>{T.facts.children}</h4><ul className="rel-list">{children.slice().sort(byBirth(D)).map((c) => <RelLine key={c} pid={c} />)}</ul></>}
-        </Fragment>;
-      })}
-      {sibs.length > 0 && <><h4>{T.facts.siblings}</h4><ul className="rel-list">{sibs.map((s) => <RelLine key={s} pid={s} />)}</ul></>}
+        return <RelLine key={fam.id} pid={spouse} extra={m && m.dateDisplay ? T.facts.married(m.dateDisplay) : ""} />;
+      })}</ul></>}
+      {children.length > 0 && <><h4>{T.facts.children}</h4><ul className="rel-list">{children.map((c) => <RelLine key={c.id} pid={c.id} extra={families.length > 1 ? c.others.map(otherParent).join(", ") : ""} />)}</ul></>}
+      {sibs.length > 0 && <><h4>{T.facts.siblings}</h4><ul className="rel-list">{sibs.map((s) => <RelLine key={s.id} pid={s.id} extra={s.half ? T.facts.half : ""} />)}</ul></>}
       <div className="btn-row" style={{ marginTop: 14 }}><Link className="btn" to={`/tree/${id}`}>{T.facts.ancestors}</Link><Link className="btn" to={`/tree/${id}?mode=desc`}>{T.facts.descendants}</Link></div>
     </div>
   );
