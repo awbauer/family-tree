@@ -1,10 +1,10 @@
 // A person's page: who they were, their family, life events with sources, stories, research, photos and, when the
 // API is live, the tools to verify, fix, discuss and edit.
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useData } from "../../data";
 import { PersonLink, isUnknown, useTitle, years } from "../../lib";
-import { byBirth, homeFirst, initials, mediaUrl, mentionsFor, parentsOf, siblingsOf, spousesOf, storiesFor, STATUS_LABEL } from "../../tree";
+import { mentionsFor, storiesFor, STATUS_LABEL } from "../../tree";
 import { BranchChip, Finding, Issue, StatusBadge, useBranchStyle } from "../../ui";
 import { StoryCard } from "../Stories";
 import { NotFound } from "../NotFound";
@@ -13,7 +13,7 @@ import { FindingWithActions } from "./Findings";
 import { Graph } from "./Graph";
 import { FactsChip, LifeEvents, Sources } from "./LifeEvents";
 import { Attachments } from "./Attachments";
-import { documentType } from "../../documents";
+import { PersonFacts, PersonLife, PersonPortrait, RelationText } from "./Summary";
 import { Photos } from "./Photos";
 import { PlacesCard } from "./PlacesCard";
 import { Todos } from "./Todos";
@@ -28,22 +28,6 @@ export function Person() {
   if (!D.people[id]) return <NotFound />;
   // keyed by id: going from one person to another starts the page (queue, open forms, graph path) afresh
   return <PersonProvider key={id} id={id}><PersonPage /></PersonProvider>;
-}
-
-function RelationText() {
-  const { D } = useData();
-  const { p } = usePerson();
-  const first = homeFirst(D);
-  if (p.id === D.home) return <>{T.relation.thisIs(first)}</>;
-  if (p.relation) return <>{T.relation.relativeOf(first, p.relation)}</>;
-  if (p.relationVia && D.people[p.relationVia]) return <>{T.relation.byMarriageVia} <PersonLink id={p.relationVia} /> ({D.people[p.relationVia].relation || ""})</>;
-  return <>{T.relation.notEstablished}</>;
-}
-
-function RelLine({ pid, extra }: { pid?: string | null; extra?: string }) {
-  const { D } = useData();
-  if (!pid || !D.people[pid]) return <li><span className="muted">{T.unknown}</span></li>;
-  return <li><span><PersonLink id={pid} />{extra && <> <span className="muted small">{extra}</span></>}</span><span className="yrs">{years(D.people[pid])}</span></li>;
 }
 
 function MiniPedigree() {
@@ -62,36 +46,6 @@ function MiniPedigree() {
   return (
     <div className="card side side-ped"><h4 style={{ marginTop: 0 }}>{T.grandparents.title}</h4>
       <div className="mini-ped">{cell(gp[0], T.grandparents.paternalGrandfather)}{cell(gp[2], T.grandparents.maternalGrandfather)}{cell(gp[1], T.grandparents.paternalGrandmother)}{cell(gp[3], T.grandparents.maternalGrandmother)}</div></div>
-  );
-}
-
-function Facts() {
-  const { D } = useData();
-  const { id, p } = usePerson();
-  const parents = parentsOf(D, id), spouses = spousesOf(D, id), sibs = siblingsOf(D, id);
-  return (
-    <div className="card facts side side-facts">
-      <h4>{T.facts.title}</h4>
-      <dl>
-        <dt>{T.facts.born}</dt><dd>{p.birth ? <>{p.birth.date || T.facts.dateUnknown}{p.birth.place && <><br /><span className="muted">{p.birth.place}</span></>}</> : <span className="muted">{T.unknown}</span>}</dd>
-        {p.death && <><dt>{T.facts.died}</dt><dd>{p.death.date || T.facts.dateUnknown}{p.death.place && <><br /><span className="muted">{p.death.place}</span></>}</dd></>}
-        {p.burial && <><dt>{T.facts.buried}</dt><dd>{p.burial.place}{p.burial.note && <><br /><span className="muted">{p.burial.note}</span></>}</dd></>}
-        <dt>{T.facts.sex}</dt><dd>{p.sex === "M" ? T.facts.male : p.sex === "F" ? T.facts.female : <span className="sev-warn">{T.facts.sexNotRecorded}</span>}{p.sexOriginal && <> <span className="small muted">{T.facts.sexCorrected(p.sexOriginal || "—")}</span></>}</dd>
-      </dl>
-      <h4>{T.facts.parents}</h4>
-      {parents.length ? parents.map(({ father, mother }, i) => (
-        <ul className="rel-list" key={i}>{parents.length > 1 && <li className="small sev-err">{T.facts.parentSet(i + 1, parents.length)}</li>}<RelLine pid={father} /><RelLine pid={mother} /></ul>
-      )) : <p className="muted small">{T.facts.parentsNone}</p>}
-      {spouses.map(({ fam, spouse, children }, i) => {
-        const m = (fam.events || []).find((e) => e.type === "Marriage");
-        return <Fragment key={i}>
-          <h4>{spouse ? T.facts.spouse : T.facts.family}</h4><ul className="rel-list"><RelLine pid={spouse} extra={m && m.dateDisplay ? T.facts.married(m.dateDisplay) : ""} /></ul>
-          {children.length > 0 && <><h4>{T.facts.children}</h4><ul className="rel-list">{children.slice().sort(byBirth(D)).map((c) => <RelLine key={c} pid={c} />)}</ul></>}
-        </Fragment>;
-      })}
-      {sibs.length > 0 && <><h4>{T.facts.siblings}</h4><ul className="rel-list">{sibs.map((s) => <RelLine key={s} pid={s} />)}</ul></>}
-      <div className="btn-row" style={{ marginTop: 14 }}><Link className="btn" to={`/tree/${id}`}>{T.facts.ancestors}</Link><Link className="btn" to={`/tree/${id}?mode=desc`}>{T.facts.descendants}</Link></div>
-    </div>
   );
 }
 
@@ -140,24 +94,21 @@ function Research() {
 }
 
 function PersonPage() {
-  const { D, live, tree } = useData();
+  const { D, live } = useData();
   const { id, p } = usePerson();
   const bstyle = useBranchStyle();
   useTitle(p.name);
   const stories = storiesFor(D, id), mentions = mentionsFor(D, id);
-  const media: any[] = ((D.research as any).media || {})[id] || [];
-  const images = media.filter((m) => !documentType(m.file) && !/\.pdf$/i.test(m.file));
-  const portrait = images.find((m) => m.portrait) || images[0];
   const alt = p.names.slice(1).map((n: any) => `${n.given} ${n.surname}`.trim()).filter((n: string) => n && n !== p.name);
   const dup: string[] = p.duplicateOf || [];
   return (
     <div className="wrap">
       <div className="person-head" style={bstyle(p.branch)}>
-        <div className="portrait">{portrait ? <img referrerPolicy="no-referrer" src={mediaUrl(portrait.file, tree, D.previewView)} alt={p.name} /> : initials(p)}</div>
+        <PersonPortrait p={p} />
         <div>
-          <div className="eyebrow"><RelationText /></div>
+          <div className="eyebrow"><RelationText p={p} /></div>
           <h1>{p.name}</h1>
-          <div className="life">{p.birth ? p.birth.date || "?" : "?"} – {p.death ? p.death.date || "?" : p.living ? T.living : "?"}</div>
+          <div className="life"><PersonLife p={p} /></div>
           <div className="tags"><BranchChip k={p.branch} /> <StatusBadge status={p.status} note={p.statusNote} /> {p.living && <span className="chip">{T.livingChip}</span>}
             {alt.length > 0 && <span className="small muted">{T.alsoRecordedAs(alt.join(", "))}</span>}{live && <FactsChip />}</div>
         </div>
@@ -167,7 +118,7 @@ function PersonPage() {
       {/* Side cards and the main column are siblings so a phone can put the photos near the top and the attachments
           after the main content (styles.css, .person-layout). */}
       <div className="person-layout">
-        <Facts />
+        <PersonFacts p={p} />
         <MiniPedigree />
         {!p.private && D.scope?.view.media !== false && <Photos />}
         <Attachments />

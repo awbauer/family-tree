@@ -13,6 +13,7 @@ export interface Person {
   events: Event[]; famc: string[]; fams: string[];
   birth?: { year?: number | null; date?: string; place?: string } | null;
   death?: { year?: number | null; date?: string; place?: string } | null;
+  burial?: { place?: string; note?: string } | null; sexOriginal?: string;
   living?: boolean; private?: boolean; branch?: string; relation?: string | null; status?: string; statusNote?: string;
   direct?: boolean; generation?: number | null; relationVia?: string | null; citations?: any[]; notes?: string[]; media?: any[];
 }

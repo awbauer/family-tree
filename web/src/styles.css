@@ -296,13 +296,14 @@ sup.cite a { text-decoration: none; font-size: .72rem; padding: 0 1px; }
 .tree-page { display: flex; flex-direction: column; height: calc(100vh - 60px); height: calc(100dvh - 60px); }
 .tree-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
 .tree-bar .who { font: 600 1.1rem var(--serif); margin-right: auto; }
-.tree-canvas { flex: 1; position: relative; overflow: hidden; background:
+.tree-stage { flex: 1; min-height: 0; position: relative; display: flex; }
+.tree-canvas { flex: 1; min-width: 0; position: relative; overflow: clip; background:
   radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--muted) 22%, transparent) 1px, transparent 0) 0 0 / 22px 22px, var(--paper); touch-action: none; cursor: grab; }
 .tree-canvas.dragging { cursor: grabbing; }
 .tree-canvas svg { width: 100%; height: 100%; display: block; user-select: none; }
 .tree-zoom { position: absolute; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .tree-zoom button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 1.1rem; box-shadow: var(--shadow); }
-.tree-legend { position: absolute; left: 16px; bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: .78rem; display: flex; gap: 10px; flex-wrap: wrap; max-width: calc(100% - 90px); box-shadow: var(--shadow); }
+.tree-legend { position: absolute; left: 16px; bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: .78rem; display: flex; gap: 10px; flex-wrap: wrap; max-width: calc(100% - 90px); box-shadow: var(--shadow); pointer-events: none; }
 .tree-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .tree-legend .hint-touch { display: none; }
 @media (pointer: coarse) { .tree-legend .hint-touch { display: inline-flex; } .tree-legend .hint-mouse { display: none; } }
@@ -642,20 +643,57 @@ table.audit .audit-row:focus-visible { outline: 2px solid var(--accent); outline
 .tree-fan .fan-cell, .tree-family .g-node { cursor: pointer; }
 .tree-fan .fan-cell:hover path, .tree-fan .fan-cell:hover circle { opacity: .82; }
 .tree-fan text { font-family: var(--sans); pointer-events: none; }
-.tree-scroll { flex: 1; overflow: auto; background: var(--paper); }
+.tree-scroll { flex: 1; min-width: 0; overflow: auto; background: var(--paper); }
 .tree-outline { max-width: 860px; margin: 0 auto; padding: 18px 16px 90px; }
 .tree-outline h3 { margin: 22px 0 8px; font-size: 1.05rem; }
 .tree-outline h3 .small { font-family: var(--sans); font-weight: 400; margin-left: 6px; }
-.ol-row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 10px; padding: 8px 10px 8px 12px; margin: 4px 0;
+.ol-row { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; padding: 8px 10px 8px 12px; margin: 4px 0;
   background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--bc, var(--line)); border-radius: 10px; }
 .ol-num { font: 600 .8rem var(--sans); color: var(--muted); min-width: 2.2em; font-variant-numeric: tabular-nums; }
 .ol-main { min-width: 0; overflow-wrap: anywhere; }
-.ol-name { font-weight: 600; }
 .ol-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
 .ol-spouses { display: block; margin-top: 2px; }
-.ol-spouses a { margin-right: 10px; color: var(--ink-2); }
-.ol-centre { text-decoration: none; font-size: 1.1rem; color: var(--muted); padding: 0 4px; }
-.ol-centre:hover { color: var(--accent); }
+.ol-spouses .tree-name { margin-right: 10px; font-weight: inherit; }
 .tree-outline ol { list-style: none; margin: 0; padding: 0; }
 .tree-outline ol ol { padding-left: 22px; border-left: 2px solid var(--line); margin-left: 12px; }
 @media (max-width: 600px) { .tree-outline ol ol { padding-left: 10px; margin-left: 6px; } }
+
+.tree-name { border: 0; background: transparent; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.tree-name.ol-name { font-weight: 600; }
+.ol-row[data-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.tree-name[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 15%, var(--card)); }
+.tree-canvas [data-id]:focus-visible { outline: none; }
+.tree-canvas .node:is([aria-pressed="true"], :focus-visible) rect.box,
+.tree-family .family-graph .g-node:is([aria-pressed="true"], :focus-visible) rect:first-of-type {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--card)); stroke: var(--accent); stroke-width: 3;
+}
+.chart-spouse rect { fill: transparent; }
+.chart-spouse:is(:hover, [aria-pressed="true"], :focus-visible) rect { fill: color-mix(in srgb, var(--accent) 16%, var(--card)); stroke: var(--accent); }
+.tree-fan .fan-cell:is([aria-pressed="true"], :focus-visible) > :is(path, circle) {
+  stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke;
+}
+
+.tree-profile {
+  position: absolute; z-index: 41; top: 0; bottom: 0; right: 0; width: min(24rem, 38%);
+  display: flex; flex-direction: column; overflow: hidden; overflow-wrap: anywhere;
+  background: var(--card); border-left: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.tree-profile-head { display: flex; gap: 12px; align-items: center; position: relative; padding: 16px 64px 0 16px; }
+.tree-profile-head h2 { margin: 0 0 4px; font-size: 1.4rem; }
+.tree-profile-head h2:focus { outline: none; }
+.tree-profile-head .portrait { width: 56px; height: 56px; flex: none; font-size: 1.3rem; }
+.tree-profile-close { position: absolute; right: 16px; top: 12px; width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 1.35rem; }
+.tree-profile-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); }
+.tree-profile-actions { margin-bottom: 18px; }
+.tree-profile h3 { font-size: 1rem; margin: 16px 0 6px; }
+.tree-profile .rel-list .yrs { white-space: normal; text-align: right; }
+@media (min-width: 701px) {
+  .tree-stage:has(.tree-profile) .tree-zoom { right: auto; left: 16px; }
+}
+@media (max-width: 700px) {
+  .tree-profile {
+    top: auto; width: 100%; max-height: 64%;
+    border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
+  }
+  .tree-stage:has(.tree-profile) .tree-zoom { top: 8px; gap: 4px; }
+}
