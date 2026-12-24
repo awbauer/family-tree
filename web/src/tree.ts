@@ -1,6 +1,7 @@
 // Pure helpers over the tree data (/api/tree). No React here; components use these through useData().
 import { documentType } from "./documents";
 import type { Family, Person, Story, Tree } from "./types";
+import { storyLinkIds } from "./storyLinks";
 import { S } from "../../strings/index.ts";
 
 export const STATUS_LABEL: Record<string, string> = S.common.status;
@@ -16,18 +17,13 @@ export function spousesOf(D: Tree, id: string) {
 }
 export const birthKey = (D: Tree, id: string) => (D.people[id]?.birth as any)?.sort || 99999999;
 export const byBirth = (D: Tree) => (a: string, b: string) => birthKey(D, a) - birthKey(D, b);
-export function siblingsOf(D: Tree, id: string) {
-  const set = new Set<string>();
-  for (const fid of D.people[id]?.famc || []) for (const c of famOf(D, fid)?.children || []) if (c !== id) set.add(c);
-  return [...set].sort(byBirth(D));
-}
 
 const R = (D: Tree) => D.research as any;
 export const findingsFor = (D: Tree, id: string): any[] => (R(D).findings || []).filter((f: any) => f.person === id);
 export const todosFor = (D: Tree, id: string): any[] => (R(D).todo || []).filter((t: any) => t.person === id);
 export const storiesFor = (D: Tree, id: string): Story[] => (D.research.stories || []).filter((s) => (s.people || []).includes(id));
 /** People a story links in its text ([[I12|…]]), with merged-away ids followed to the person they became. */
-export const linkedIn = (D: Tree, s: Story) => new Set([...String(s.body || "").matchAll(/\[\[(I[\w-]+)/g)].map((m) => (D.aliases || {})[m[1]] || m[1]));
+export const linkedIn = (D: Tree, s: Story) => new Set(storyLinkIds(s.body).map((x) => (D.aliases || {})[x] || x));
 /** Stories that mention this person in their text without being about them. */
 export const mentionsFor = (D: Tree, id: string) => (D.research.stories || []).filter((s) => !(s.people || []).includes(id) && linkedIn(D, s).has(id));
 

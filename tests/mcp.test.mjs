@@ -482,6 +482,8 @@ test("MCP Apps resource is available and record cards preserve the selected tree
   const story = await tool("get_story", { slug: "eva-comes-to-england" });
   assert.match(story.cards[0].page_url, /#\/story\/eva-comes-to-england$/);
   assert.ok(story.cards[0].detail);
+  assert.match(story.data.body, /\[\[I5/, "the record keeps its links");
+  assert.doesNotMatch(story.cards[0].detail, /\[\[/, "the card shows their text");
   const fallback = await rpc("tools/call", { name: "get_person", arguments: { id: "I4" } },
     { headers: { "MCP-Protocol-Version": "2024-11-05" } });
   assert.ok(fallback.body.result.content.every((item) => item.type === "text"));
